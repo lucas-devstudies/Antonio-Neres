@@ -1,7 +1,9 @@
 //retirar depois de consertar
-import { Button} from "./ui/button";
+import { buttonVariants} from "./ui/button";
 import Logo from "./logo";
 import ThemeSwitcher from "./theme-switcher";
+import { cn } from "cn";
+import Link from "next/link";
 
 export default function Navbar() {
     return (
@@ -12,7 +14,7 @@ export default function Navbar() {
             </div>
             <div className="flex gap-2 justify-center items-center">
                 <ThemeSwitcher/>
-                <Button variant='outline_primary'>Método AN</Button>
+                <Link href="/admin" className={cn(buttonVariants({ variant: "default" }))}>Login</Link>
             </div>
         </nav>
     )
