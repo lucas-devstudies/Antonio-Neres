@@ -1,3 +1,4 @@
+import { CardCourse } from "@/components/cardCourse";
 import { Footer } from "@/components/footer";
 import InfiniteSlider from "@/components/infiniteSlider";
 import Navbar from "@/components/Navbar";
@@ -27,7 +28,40 @@ export default function Home() {
   return (
     <div className="flex flex-col min-h-screen w-full bg-white dark:bg-black items-center">
       <Navbar />
-      <main className="flex-1 w-full h-auto max-w-[1920px] pt-28 pb-12 flex flex-col gap-12 items-center sm:items-start">
+      <main className="flex-1 w-full h-auto max-w-[1920px] pb-12 flex flex-col gap-12 items-center sm:items-start">
+        <section
+          className="flex-1 min-h-svh w-full flex flex-row bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: "url('/assets/cursinho.png')" }}>
+            <div className="flex w-full min-h-svh bg-linear-to-r from-black/75 via-black/60 to-black/35">
+              <div className="flex w-full md:max-w-[48%] lg:max-w-[42%] px-6 sm:px-8 md:px-12 py-10 flex-col items-start justify-center gap-4">
+                <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white text-start w-full">
+                  Método AN
+                </h1>
+
+                <p className="text-lg sm:text-xl md:text-2xl text-white/90 leading-relaxed text-start">
+                  Preparatório online focado no vestibular e pensado em você! A qualidade do{" "}
+                  <span className="text-primary font-bold">AN</span> para o{" "}
+                  <span className="text-primary font-bold">AM</span>.
+                </p>
+
+                <div className="flex flex-wrap w-full justify-start items-center mt-2 gap-3">
+                  <Link className={cn(buttonVariants({ variant: "default" }))} href="/cadastro">Fazer parte</Link>
+                  <Link className={cn(buttonVariants({ variant: "outline" }))} href="#planos">Saber mais</Link>
+                </div>
+              </div>
+            </div>
+          </section>
+        <section className="w-full px-4  flex md:flex-row flex-col-reverse gap-6 items-center">
+          <div className="w-full flex flex-col justify-between gap-6">
+            <h1 className="text-2xl">Escolha seu <span className="text-primary font-bold">PLANO</span></h1>
+            <div className="w-full">
+              <CardCourse/>
+            </div>
+          </div>
+        </section>
+        <section className="max-h-fit w-full py-2 m-0 bg-white border-y-4 border-primary">
+          <InfiniteSlider />
+        </section>
         <section className="w-full px-4  flex md:flex-row flex-col-reverse gap-6 items-center">
           <div className="w-full flex flex-col justify-between gap-6">
             <div>
@@ -67,24 +101,6 @@ export default function Home() {
               <CardDescription>{item.description}</CardDescription>
             </Card>
           ))}
-        </section>
-        <section className="max-h-fit w-full py-2 m-0 bg-white border-y-4 border-primary">
-          <InfiniteSlider />
-        </section>
-        <section className="w-full px-4 flex md:flex-row flex-col gap-6 items-center">
-          <div className="w-full aspect-video rounded-xl overflow-hidden">
-            <Image width={200} height={200} className="w-full h-full" alt="Foto de turma completa" src='/assets/bg.png'/>
-          </div>
-           <div className="w-full flex flex-col justify-between gap-6">
-            <div>
-              <h2 className="md:text-left text-center text-primary text-xl font-bold uppercase">
-                Método AN
-              </h2>
-              <p className="mt-2 text-lg text-foreground/80 text-justify">
-                Estamos preparados para lhe ajudar a aprender Língua Portuguesa &amp; Matemática, sendo você o principal agente desse processo, somos o Método AN.  Temos uma plataforma que contém toda teoria do que o estudante precisa para realizar as questões, sendo que temos uma interação diretamente por nossa plataforma.               
-              </p>
-            </div>
-          </div>
         </section>
       </main>
       <Footer/>

@@ -18,8 +18,8 @@ export default function InfiniteSlider(){
       {listUniversities.map((item, index) => (
         <Image 
           key={index} 
-          width={48} 
-          height={48} 
+          width={600} 
+          height={600} 
           src={item.img}
           alt={item.name}
           className="object-contain shrink-0 w-auto h-12"
