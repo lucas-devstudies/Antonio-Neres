@@ -2,12 +2,14 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/lib/prisma";
 
+const baseURL = process.env.BETTER_AUTH_URL;
+
+if (!baseURL) {
+  throw new Error("BETTER_AUTH_URL is not set");
+}
+
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
-  trustedOrigins: [
-    "http://localhost:3000",
-    "https://carried-specked-navy.ngrok-free.dev",
-  ],
+  baseURL,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
