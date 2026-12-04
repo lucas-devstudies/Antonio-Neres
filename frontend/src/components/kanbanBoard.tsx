@@ -10,13 +10,13 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
-import { getAllTasks, getTaskById, updatePositionTask, updateTask } from '@/services/api'
+import { deleteTask, getAllTasks, getTaskById, updatePositionTask, updateTask } from '@/services/api'
 import { ColumnId, TaskAll, TaskBasic } from '@/models/ticket'
 import { Field, FieldGroup } from './ui/field'
 import { Label } from './ui/label'
 import { Input } from './ui/input'
-import { formatCentsToBRL } from '@/utils/formatCentes'
 import { Button } from './ui/button'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 
 const COLUMNS: { id: ColumnId; title: string }[] = [
   { id: 'TO_DO', title: 'A Fazer' },
@@ -32,11 +32,52 @@ export function KanbanBoard() {
   const [tasks, setTasks] = useState<TaskBasic[]>()
   const [task, setTask] = useState<TaskAll | null>(null)
 
+  const items = [
+    { label: "ONLINE", value: "ONLINE", amount:29900 },
+    { label: "PRESENTIAL", value: "PRESENTIAL", amount: 59900 },
+    { label: "PRESENTIAL PREMIUM", value: "PRESENTIAL_PREMIUM", amount:89900 },
+  ]
+
   const [expandedColumns, setExpandedColumns] = useState<Record<ColumnId, boolean>>({
     TO_DO: true,
     IN_PROGRESS: true,
     DONE: true,
   })
+
+  const parseAmount = (rawAmount: unknown): number => {
+    if (typeof rawAmount === 'number') {
+      return Number.isFinite(rawAmount) ? rawAmount / 100 : 0;
+    }
+    if (typeof rawAmount === 'string') {
+      const normalized = Number(rawAmount.replace(',', '.'));
+      return Number.isFinite(normalized) ? normalized / 100 : 0;
+    }
+    return 0;
+  };
+
+  const handleBundleChange = (bundleValue: string) => {
+  const selectedItem = items.find((item) => item.value === bundleValue);
+  const nextAmount = parseAmount(selectedItem?.amount);
+
+  setTask((prev) => {
+    if (!prev) return prev;
+      return {
+        ...prev,
+        bundle: bundleValue,
+        amount: nextAmount,
+      };
+    });
+  };
+
+  async function deleteTaskById(taskId: string | undefined) {
+    if (!taskId) return;
+    try {
+      await deleteTask(taskId);
+      window.location.reload();
+    }catch (error) {
+      console.error('Erro ao deletar tarefa:', error);
+    }
+  }
 
   useEffect(() => {
     async function loadTasks() {
@@ -149,10 +190,13 @@ export function KanbanBoard() {
   }
 
   async function loadTask(taskId: string) {
-    const response = await getTaskById(taskId)
-    if (response) {
-      setTask(response)
-    }
+    const response = await getTaskById(taskId);
+    if (!response) return;
+
+    setTask({
+      ...response,
+      amount: response.amount != null ? parseAmount(response.amount) : 0,
+    });
   }
 
   return (
@@ -294,9 +338,10 @@ export function KanbanBoard() {
       </div>
 
       <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent>
+        <DialogContent className="flex max-h-[90svh] flex-col overflow-hidden sm:max-w-md">
           <form
-            onSubmit={(e) => {
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(e) => {
               e.preventDefault()
               if (!task) return
               void updateData(task)
@@ -330,12 +375,41 @@ export function KanbanBoard() {
                 <Input id="degree" value={task?.degree ?? ''} onChange={(e) => setTask({ ...task!, degree: e.target.value })} />
               </Field>
               <Field>
+                <Label htmlFor="indication" className="font-semibold">Indicação</Label>
+                <Input id="indication" value={task?.indication ?? ''} onChange={(e) => setTask({ ...task!, indication: e.target.value })} />
+              </Field>
+              <Field>
                 <Label htmlFor="bundle" className="font-semibold">Pacote</Label>
-                <Input id="bundle" value={task?.bundle ?? ''} onChange={(e) => setTask({ ...task!, bundle: e.target.value })} />
+                <Select
+                  value={task?.bundle || undefined}
+                  onValueChange={handleBundleChange}
+                >
+                  <SelectTrigger id="bundle">
+                    <SelectValue placeholder="Selecione um pacote" />
+                  </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {items.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
               </Field>
               <Field>
                 <Label htmlFor="amount" className="font-semibold">Valor</Label>
-                <Input id="amount" value={formatCentsToBRL(task?.amount || 0)} onChange={(e) => setTask({ ...task!, amount: parseInt(e.target.value) || 0 })} />
+                <Input
+                  id="amount"
+                  type="number"
+                  value={task?.amount ?? 0}
+                  onChange={(e) =>
+                    setTask((prev) =>
+                      prev ? { ...prev, amount: Number(e.target.value) || 0 } : prev
+                    )
+                  }
+                />
               </Field>
               <Field>
                 <Label htmlFor="comment" className="font-semibold">Comentário</Label>
@@ -357,13 +431,23 @@ export function KanbanBoard() {
                 />
               </Field>
             </FieldGroup>
-            <DialogFooter className="mt-4">
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancelar
-                </Button>
-              </DialogClose>
-              <Button type="submit">Atualizar</Button>
+            <DialogFooter className="mt-4 flex-row items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => deleteTaskById(task?.id)}
+              >
+                Excluir
+              </Button>
+
+              <div className="flex items-center justify-end gap-2">
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">
+                    Cancelar
+                  </Button>
+                </DialogClose>
+                <Button type="submit">Atualizar</Button>
+              </div>
             </DialogFooter>
           </form>
         </DialogContent>

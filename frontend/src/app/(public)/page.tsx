@@ -78,7 +78,7 @@ export default function Home() {
               </h3>
               <div className="flex max-w-full flex-row mt-4 gap-2">
                 <Link className={cn(buttonVariants({variant:"default"}),' px-4 rounded-full')} href={'/cadastro'}>Fazer parte</Link>
-                <Link className={cn(buttonVariants({variant:"outline_primary"}),' px-4 rounded-full')} href={'/register'}>Saber mais</Link>
+                <Link className={cn(buttonVariants({variant:"outline_primary"}),' px-4 rounded-full')} href={'https://www.pvantonioneres.com/'}>Saber mais</Link>
               </div>
             </div>
           </div>

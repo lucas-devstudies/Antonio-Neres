@@ -60,3 +60,15 @@ export async function updatePositionTask(id:string, ticket: ManageTicket): Promi
   const data = await response.json();
   return data.ticket;
 }
+export async function deleteTask(id:string): Promise<void> {
+  const response = await fetch(`/api/tickets/${id}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+  if (!response.ok) {
+    throw new Error('Erro ao deletar dados');
+  }
+  return response.json();
+}
