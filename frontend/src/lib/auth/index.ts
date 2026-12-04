@@ -14,4 +14,5 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  disabledPaths: ["/sign-up/email"],
 });
