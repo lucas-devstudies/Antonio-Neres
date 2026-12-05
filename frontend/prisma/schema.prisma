@@ -71,25 +71,28 @@ model Verification {
 }
 
 model Ticket {
-  id          String       @id @default(uuid())
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  updatedById String?
-  city        String
-  name        String
-  email       String
-  address     String
-  degree      String
-  phone       String
-  bundle      String
-  amount      Int
-  motive      String?
-  indication  String?
-  status      TicketStatus @default(TO_DO)
-  deleted     Boolean      @default(false)
-  position    Int          @default(0)
-  updatedBy   User?        @relation("TicketUpdatedBy", fields: [updatedById], references: [id])
-  ticketNote  TicketNote?
+  id            String       @id @default(uuid())
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  updatedById   String?
+  city          String
+  name          String
+  email         String
+  address       String
+  degree        String
+  phone         String
+  bundle        String
+  amount        Int
+  motive        String?
+  indication    String?
+  status        TicketStatus @default(TO_DO)
+  deleted       Boolean      @default(false)
+  position      Int          @default(0)
+  emailVerified Boolean      @default(false)
+  updatedBy     User?        @relation("TicketUpdatedBy", fields: [updatedById], references: [id])
+  ticketNote    TicketNote?
+  emailOTP      EmailOTP?
+  order         Order?
 
   @@index([email])
   @@index([deleted, status, position])
@@ -109,8 +112,56 @@ model TicketNote {
   @@map("ticket_note")
 }
 
+model EmailOTP {
+  id            String    @id @default(uuid())
+  ticketId      String?   @unique
+  email         String
+  codeHash      String?
+  attempts      Int       @default(0)
+  sendCount     Int       @default(1)
+  lastIssuedAt  DateTime  @default(now())
+  expiresAt     DateTime
+  verifiedAt    DateTime?
+  flowTokenHash String    @unique
+  flowExpiresAt DateTime
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  ticket        Ticket?   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([email, createdAt])
+  @@index([flowExpiresAt])
+  @@map("email_otp")
+}
+
+model Order {
+  id                String      @id @default(uuid())
+  ticketId          String      @unique
+  name              String
+  email             String
+  bundle            String
+  amount            Int
+  status            OrderStatus @default(PENDING)
+  preferenceId      String?     @unique
+  paymentId         String?     @unique
+  checkoutExpiresAt DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  paidAt            DateTime?
+  emailSentAt       DateTime?
+  ticket            Ticket      @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@map("order")
+}
+
 enum TicketStatus {
   TO_DO
   IN_PROGRESS
   DONE
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
 }
