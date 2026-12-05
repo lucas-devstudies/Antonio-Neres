@@ -1,7 +1,11 @@
+
 import { auth } from "@/lib/auth";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { courseBundles } from "@/lib/course-bundle";
+import { OTP_FLOW_COOKIE, hashFlowToken } from "@/lib/otp";
+
+export const runtime = "nodejs";
 
 /**
  * @swagger
@@ -9,8 +13,15 @@ import { courseBundles } from "@/lib/course-bundle";
  *   post:
  *     tags:
  *       - Tickets
- *     summary: Cadastrar um novo ticket
- *     description: Cria um ticket público com status inicial TO_DO. O valor é definido pelo pacote no backend.
+ *     summary: Cadastrar um novo ticket e criar um pedido
+ *     description: Cria um Ticket com e-mail previamente verificado e um Order pendente. Requer o cookie HttpOnly do fluxo OTP. O valor é determinado pelo backend.
+ *     parameters:
+ *       - in: cookie
+ *         name: an_otp_flow
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Token temporário do fluxo de verificação.
  *     requestBody:
  *       required: true
  *       content:
@@ -47,8 +58,10 @@ import { courseBundles } from "@/lib/course-bundle";
  *               indication:
  *                 type: string
  *     responses:
+ *       200:
+ *         description: Cadastro anteriormente realizado e recuperado. Retorna a mesma estrutura da resposta 201.
  *       201:
- *         description: Ticket criado com sucesso.
+ *         description: Ticket e pedido criados com sucesso.
  *         content:
  *           application/json:
  *             schema:
@@ -69,20 +82,54 @@ import { courseBundles } from "@/lib/course-bundle";
  *                       type: string
  *                     amount:
  *                       type: integer
- *                       description: Valor do pacote em centavos.
+ *                       description: Valor em centavos.
  *                     status:
  *                       type: string
- *                       enum: [TO_DO]
+ *                       enum: [TO_DO, IN_PROGRESS, DONE]
+ *                     emailVerified:
+ *                       type: boolean
+ *                     createdAt:
+ *                       type: string
+ *                       format: date-time
+ *                 order:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                       format: uuid
+ *                     bundle:
+ *                       type: string
+ *                     amount:
+ *                       type: integer
+ *                       description: Valor em centavos.
+ *                     status:
+ *                       type: string
+ *                       enum: [PENDING, PAID, CANCELLED]
  *                     createdAt:
  *                       type: string
  *                       format: date-time
  *       400:
  *         description: Dados inválidos ou incompletos.
+ *       401:
+ *         description: Fluxo de verificação ausente, inválido ou expirado.
+ *       403:
+ *         description: E-mail não verificado ou diferente do endereço autorizado.
+ *       409:
+ *         description: Conflito de concorrência ou cadastro indisponível.
+ *       415:
+ *         description: Formato de requisição inválido.
  *       500:
  *         description: Erro interno do servidor.
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    if (!request.headers.get("content-type")?.includes("application/json")) {
+      return NextResponse.json(
+        { error: "Formato de requisição inválido." },
+        { status: 415 }
+      );
+    }
+
     let body: Record<string, unknown>;
 
     try {
@@ -123,9 +170,12 @@ export async function POST(request: Request) {
       }
     }
 
-    const email = (body.email as string).trim();
+    const email = (body.email as string).trim().toLowerCase();
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
       return NextResponse.json(
         { error: "E-mail inválido." },
         { status: 400 }
@@ -145,223 +195,181 @@ export async function POST(request: Request) {
       bundleId as keyof typeof courseBundles
     ];
 
-    const ticket = await prisma.ticket.create({
-      data: {
-        city: (body.city as string).trim(),
-        name: (body.name as string).trim(),
-        email,
-        address: (body.address as string).trim(),
-        degree: (body.degree as string).trim(),
-        phone: (body.phone as string).trim(),
-        bundle: bundleId,
-        amount: bundle.price,
-        motive:
-          typeof body.motive === "string"
-            ? body.motive.trim()
-            : "",
-        indication:
-          typeof body.indication === "string"
-            ? body.indication.trim()
-            : "",
-        status: "TO_DO",
-      },
-      select: {
-        id: true,
-        name: true,
-        bundle: true,
-        amount: true,
-        status: true,
-        createdAt: true,
-      },
-    });
+    const token = request.cookies.get(OTP_FLOW_COOKIE)?.value;
 
-    return NextResponse.json(
-      {
-        message: "Cadastro realizado com sucesso.",
-        ticket,
-      },
-      { status: 201 }
-    );
-  } catch (error) {
-    console.error("Erro ao criar ticket:", error);
-
-    return NextResponse.json(
-      { error: "Erro interno ao realizar o cadastro." },
-      { status: 500 }
-    );
-  }
-}
-
-/**
- * @swagger
- * /api/tickets:
- *   get:
- *     tags:
- *       - Tickets
- *     summary: Listar tickets
- *     description: Retorna todos os tickets ativos, incluindo dados completos, administrador responsável pela última atualização e observação associada. Requer autenticação.
- *     security:
- *       - cookieAuth: []
- *     responses:
- *       200:
- *         description: Tickets recuperados com sucesso.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 tickets:
- *                   type: array
- *                   items:
- *                     type: object
- *                     properties:
- *                       id:
- *                         type: string
- *                         format: uuid
- *                       createdAt:
- *                         type: string
- *                         format: date-time
- *                       updatedAt:
- *                         type: string
- *                         format: date-time
- *                       updatedById:
- *                         type: string
- *                         nullable: true
- *                       city:
- *                         type: string
- *                       name:
- *                         type: string
- *                       email:
- *                         type: string
- *                         format: email
- *                       address:
- *                         type: string
- *                       degree:
- *                         type: string
- *                       phone:
- *                         type: string
- *                       bundle:
- *                         type: string
- *                       amount:
- *                         type: integer
- *                         description: Valor em centavos.
- *                       motive:
- *                         type: string
- *                         nullable: true
- *                       indication:
- *                         type: string
- *                         nullable: true
- *                       status:
- *                         type: string
- *                         enum: [TO_DO, IN_PROGRESS, DONE]
- *                       position:
- *                         type: integer
- *                       deleted:
- *                         type: boolean
- *                         example: false
- *                       updatedBy:
- *                         type: object
- *                         nullable: true
- *                         properties:
- *                           id:
- *                             type: string
- *                           name:
- *                             type: string
- *                           email:
- *                             type: string
- *                             format: email
- *                       ticketNote:
- *                         type: object
- *                         nullable: true
- *                         properties:
- *                           id:
- *                             type: string
- *                             format: uuid
- *                           ticketId:
- *                             type: string
- *                             format: uuid
- *                           comment:
- *                             type: string
- *                           updatedById:
- *                             type: string
- *                             nullable: true
- *                           createdAt:
- *                             type: string
- *                             format: date-time
- *                           updatedAt:
- *                             type: string
- *                             format: date-time
- *                           updatedBy:
- *                             type: object
- *                             nullable: true
- *                             properties:
- *                               id:
- *                                 type: string
- *                               name:
- *                                 type: string
- *       401:
- *         description: Sessão ausente ou inválida.
- *       500:
- *         description: Erro interno ao consultar tickets.
- */
-export async function GET(request: Request) {
-  try {
-    const session = await auth.api.getSession({
-      headers: request.headers,
-    });
-
-    if (!session?.user) {
+    if (!token) {
       return NextResponse.json(
-        { error: "Acesso não autorizado." },
+        { error: "Fluxo de verificação não encontrado." },
         { status: 401 }
       );
     }
 
-    const tickets = await prisma.ticket.findMany({
-      where: {
-        deleted: false,
-      },
-      orderBy: [
-        { status: "asc" },
-        { position: "asc" },
-        { createdAt: "asc" },
-        { id: "asc" },
-      ],
-      include: {
-        updatedBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
+    const flowTokenHash = hashFlowToken(token);
+    const name = (body.name as string).trim();
+
+    const ticketSelect = {
+      id: true,
+      name: true,
+      bundle: true,
+      amount: true,
+      status: true,
+      emailVerified: true,
+      createdAt: true,
+      order: {
+        select: {
+          id: true,
+          bundle: true,
+          amount: true,
+          status: true,
+          createdAt: true,
         },
-        ticketNote: {
-          include: {
-            updatedBy: {
-              select: {
-                id: true,
-                name: true,
-              },
+      },
+    } as const;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+
+      const flow = await tx.emailOTP.findUnique({
+        where: {
+          flowTokenHash,
+        },
+      });
+
+      if (!flow || flow.flowExpiresAt <= now) {
+        return {
+          ok: false as const,
+          status: 401,
+          error: "Fluxo de verificação inválido ou expirado.",
+        };
+      }
+
+      if (!flow.verifiedAt || flow.email !== email) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: "O endereço de e-mail informado não foi verificado.",
+        };
+      }
+
+      if (flow.ticketId) {
+        const existingTicket = await tx.ticket.findFirst({
+          where: {
+            id: flow.ticketId,
+            email,
+            emailVerified: true,
+            deleted: false,
+          },
+          select: ticketSelect,
+        });
+
+        if (!existingTicket || !existingTicket.order) {
+          return {
+            ok: false as const,
+            status: 409,
+            error: "Cadastro anteriormente realizado está indisponível.",
+          };
+        }
+
+        return {
+          ok: true as const,
+          created: false,
+          ticket: existingTicket,
+        };
+      }
+
+      const ticket = await tx.ticket.create({
+        data: {
+          city: (body.city as string).trim(),
+          name,
+          email,
+          address: (body.address as string).trim(),
+          degree: (body.degree as string).trim(),
+          phone: (body.phone as string).trim(),
+          bundle: bundleId,
+          amount: bundle.price,
+          motive:
+            typeof body.motive === "string"
+              ? body.motive.trim()
+              : "",
+          indication:
+            typeof body.indication === "string"
+              ? body.indication.trim()
+              : "",
+          status: "TO_DO",
+          emailVerified: true,
+          order: {
+            create: {
+              name,
+              email,
+              bundle: bundleId,
+              amount: bundle.price,
+              status: "PENDING",
             },
           },
         },
-      },
+        select: ticketSelect,
+      });
+
+      await tx.emailOTP.update({
+        where: {
+          id: flow.id,
+        },
+        data: {
+          ticketId: ticket.id,
+          codeHash: null,
+        },
+      });
+
+      return {
+        ok: true as const,
+        created: true,
+        ticket,
+      };
+    }, {
+      isolationLevel: "Serializable",
     });
 
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      );
+    }
+
+    const { order, ...ticket } = result.ticket;
+
     return NextResponse.json(
-      { tickets },
       {
-        status: 200,
+        message: result.created
+          ? "Cadastro realizado com sucesso."
+          : "Cadastro anteriormente realizado.",
+        ticket,
+        order,
+      },
+      {
+        status: result.created ? 201 : 200,
         headers: {
           "Cache-Control": "no-store",
         },
       }
     );
   } catch (error) {
-    console.error("Erro ao consultar tickets:", error);
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2034"
+    ) {
+      return NextResponse.json(
+        { error: "Solicitação concorrente. Tente novamente." },
+        { status: 409 }
+      );
+    }
+
+    console.error("Erro ao criar ticket:", error);
 
     return NextResponse.json(
-      { error: "Erro interno ao consultar tickets." },
+      { error: "Erro interno ao realizar o cadastro." },
       { status: 500 }
     );
   }
