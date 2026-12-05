@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-
 const publicRoutes = [
   { path: "/sign-in", whenAuthenticated: "redirect" },
   { path: "/register", whenAuthenticated: "redirect" },
   { path: "/cadastro", whenAuthenticated: "next" },
+  { path: "/pagamento/sucesso", whenAuthenticated: "next" },
+  { path: "/pagamento/pendente", whenAuthenticated: "next" },
+  { path: "/pagamento/falha", whenAuthenticated: "next" },
   { path: "/", whenAuthenticated: "next" },
 ] as const;
 
@@ -15,6 +17,9 @@ const validRoutes = [
   "/admin",
   "/cadastro",
   "/api-doc",
+  "/pagamento/sucesso",
+  "/pagamento/pendente",
+  "/pagamento/falha",
 ];
 
 const REDIRECT_WHEN_NOT_AUTHENTICATED_ROUTE = "/sign-in";

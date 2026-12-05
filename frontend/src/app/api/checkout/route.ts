@@ -66,6 +66,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const baseUrl = process.env.MP_RETURN_BASE_URL
+      ?.replace(/\/+$/, "");
+
+    if (!baseUrl || !baseUrl.startsWith("https://")) {
+      return NextResponse.json(
+        { error: "URL de retorno não configurada." },
+        { status: 500 }
+      );
+    }
+
     const token = request.cookies.get(OTP_FLOW_COOKIE)?.value;
 
     if (!token) {
@@ -213,6 +223,15 @@ export async function POST(request: NextRequest) {
                 expires: true,
                 expiration_date_from: now.toISOString(),
                 expiration_date_to: expiresAt.toISOString(),
+
+                back_urls: {
+                  success: `${baseUrl}/pagamento/sucesso`,
+                  pending: `${baseUrl}/pagamento/pendente`,
+                  failure: `${baseUrl}/pagamento/falha`,
+                },
+                auto_return: "approved",
+
+
               },
             });
 
@@ -311,8 +330,8 @@ export async function POST(request: NextRequest) {
           orderId: order.id,
           status:
             typeof error === "object" &&
-            error !== null &&
-            "status" in error
+              error !== null &&
+              "status" in error
               ? error.status
               : undefined,
         }

@@ -198,6 +198,7 @@ export async function POST(request: Request) {
         }
 
 
+
         if (
             Number(payment.transaction_amount) !== order.amount / 100 ||
             payment.currency_id !== "BRL" ||
