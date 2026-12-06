@@ -374,3 +374,93 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+/**
+ * @swagger
+ * /api/tickets:
+ *   get:
+ *     tags:
+ *       - Tickets
+ *     summary: Listar tickets
+ *     description: Retorna os tickets ativos, incluindo informações administrativas, observações e situação financeira. Requer autenticação.
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: Tickets recuperados com sucesso.
+ *       401:
+ *         description: Sessão ausente ou inválida.
+ *       500:
+ *         description: Erro interno ao consultar tickets.
+ */
+export async function GET(request: Request) {
+  try {
+    const session = await auth.api.getSession({
+      headers: request.headers,
+    });
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "Acesso não autorizado." },
+        { status: 401 }
+      );
+    }
+
+    const tickets = await prisma.ticket.findMany({
+      where: {
+        deleted: false,
+      },
+      orderBy: [
+        { status: "asc" },
+        { position: "asc" },
+        { createdAt: "asc" },
+        { id: "asc" },
+      ],
+      include: {
+        updatedBy: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        ticketNote: {
+          include: {
+            updatedBy: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            status: true,
+            amount: true,
+            paidAt: true,
+            emailSentAt: true,
+          },
+        },
+      },
+    });
+
+    return NextResponse.json(
+      { tickets },
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    );
+  } catch (error) {
+    console.error("Erro ao consultar tickets:", error);
+
+    return NextResponse.json(
+      { error: "Erro interno ao consultar tickets." },
+      { status: 500 }
+    );
+  }
+}

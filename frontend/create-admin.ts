@@ -11,8 +11,8 @@ async function main() {
     throw new Error("Credenciais administrativas não informadas.");
   }
 
-  if (password.length < 12) {
-    throw new Error("A senha deve conter pelo menos 12 caracteres.");
+  if (password.length < 8) {
+    throw new Error("A senha deve conter pelo menos 8 caracteres.");
   }
 
   const existingUser = await prisma.user.findUnique({

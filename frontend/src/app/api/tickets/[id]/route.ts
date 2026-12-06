@@ -17,7 +17,7 @@ type RouteContext = {
  *     tags:
  *       - Tickets
  *     summary: Consultar ticket por ID
- *     description: Retorna um ticket não excluído, incluindo o administrador responsável pela última atualização e sua observação mais recente.
+ *     description: Retorna um ticket não excluído, incluindo o administrador responsável pela última atualização sua observação mais recente e o pedido associado.
  *     parameters:
  *       - in: path
  *         name: id
@@ -36,7 +36,7 @@ type RouteContext = {
  *               properties:
  *                 ticket:
  *                   type: object
- *                   description: Ticket completo com os relacionamentos updatedBy e ticketNote.
+ *                   description: Ticket completo com os relacionamentos updatedBy, ticketNote e order.
  *       401:
  *         description: Sessão ausente ou inválida.
  *       404:
@@ -48,7 +48,7 @@ type RouteContext = {
  *     tags:
  *       - Tickets
  *     summary: Atualizar dados de um ticket
- *     description: Atualiza campos editáveis de um ticket ativo e registra o administrador responsável. A propriedade ticketNote permite criar ou substituir a observação atual.
+ *     description: Atualiza campos editáveis de um ticket ativo e registra o administrador responsável. A propriedade ticketNote permite criar ou substituir a observação atual. A alteração do e-mail invalida sua verificação e a autorização OTP, sem modificar o pedido original.
  *     security:
  *       - cookieAuth: []
  *     parameters:
@@ -133,13 +133,15 @@ type RouteContext = {
  *                   example: "Ticket atualizado com sucesso."
  *                 ticket:
  *                   type: object
- *                   description: Ticket completo atualizado, incluindo updatedBy e ticketNote.
+ *                   description: Ticket completo atualizado, incluindo updatedBy, ticketNote e order.
  *       400:
  *         description: Dados inválidos ou nenhum campo editável informado.
  *       401:
  *         description: Sessão ausente ou inválida.
  *       404:
  *         description: Ticket não encontrado.
+ *       409:
+ *         description: Conflito de atualização. Tente novamente.
  *       500:
  *         description: Erro interno ao atualizar ticket.
  * 
@@ -214,6 +216,15 @@ export async function GET(
                 name: true,
               },
             },
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            status: true,
+            amount: true,
+            paidAt: true,
+            emailSentAt: true,
           },
         },
       },
@@ -310,7 +321,10 @@ export async function PATCH(
         );
       }
 
-      data[field] = value.trim();
+      data[field] = field === "email"
+        ? value.trim().toLowerCase()
+        : value.trim();
+
       changed = true;
     }
 
@@ -396,47 +410,84 @@ export async function PATCH(
       );
     }
 
-    if (
-      data.ticketNote &&
-      "delete" in data.ticketNote
-    ) {
-      const existingNote = await prisma.ticketNote.findUnique({
-        where: { ticketId: id },
-        select: { id: true },
+    const ticket = await prisma.$transaction(async (tx) => {
+      const current = await tx.ticket.findFirstOrThrow({
+        where: { id, deleted: false },
+        select: { email: true },
       });
 
-      if (!existingNote) {
-        delete data.ticketNote;
+      const emailChanged =
+        typeof data.email === "string" &&
+        data.email !== current.email;
+
+      if (emailChanged) {
+        data.emailVerified = false;
       }
-    }
 
+      if (
+        data.ticketNote &&
+        "delete" in data.ticketNote
+      ) {
+        const existingNote = await tx.ticketNote.findUnique({
+          where: { ticketId: id },
+          select: { id: true },
+        });
 
+        if (!existingNote) {
+          delete data.ticketNote;
+        }
+      }
 
-    const ticket = await prisma.ticket.update({
-      where: {
-        id,
-        deleted: false,
-      },
-      data,
-      include: {
-        updatedBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
+      const updatedTicket = await tx.ticket.update({
+        where: {
+          id,
+          deleted: false,
         },
-        ticketNote: {
-          include: {
-            updatedBy: {
-              select: {
-                id: true,
-                name: true,
+        data,
+        include: {
+          updatedBy: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+          ticketNote: {
+            include: {
+              updatedBy: {
+                select: {
+                  id: true,
+                  name: true,
+                },
               },
             },
           },
+          order: {
+            select: {
+              id: true,
+              status: true,
+              amount: true,
+              paidAt: true,
+              emailSentAt: true,
+            },
+          },
         },
-      },
+      });
+
+      if (emailChanged) {
+        await tx.emailOTP.updateMany({
+          where: { ticketId: id },
+          data: {
+            codeHash: null,
+            verifiedAt: null,
+            flowExpiresAt: new Date(),
+          },
+        });
+      }
+
+      return updatedTicket;
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     });
 
     return NextResponse.json(
@@ -454,6 +505,16 @@ export async function PATCH(
       return NextResponse.json(
         { error: "Ticket não encontrado." },
         { status: 404 }
+      );
+    }
+
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
+    ) {
+      return NextResponse.json(
+        { error: "Conflito de atualização. Tente novamente." },
+        { status: 409 }
       );
     }
 
