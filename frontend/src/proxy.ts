@@ -20,6 +20,7 @@ const validRoutes = [
   "/pagamento/sucesso",
   "/pagamento/pendente",
   "/pagamento/falha",
+  "/admin/dashboard",
 ];
 
 const REDIRECT_WHEN_NOT_AUTHENTICATED_ROUTE = "/sign-in";

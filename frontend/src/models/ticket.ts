@@ -45,3 +45,10 @@ export interface ManageTicket{
 export interface updatedBy{
     name: string
 }
+
+export interface Order{
+    id: string,
+    status: string,
+    paidAt: string,
+    emailSentAt: string,
+}
