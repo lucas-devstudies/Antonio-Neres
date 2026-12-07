@@ -1,4 +1,7 @@
+"use client"
+
 import * as React from "react"
+import { usePathname } from "next/navigation"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
 import { TeamSwitcher } from "@/components/team-switcher"
@@ -9,30 +12,36 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar"
-import { LayoutDashboardIcon } from "lucide-react"
+import { DollarSign, LayoutDashboardIcon, ScrollText } from "lucide-react"
 
-//Puxar esse usuário do banco a partir do token do usuário logado
-const data = {
-  navMain: [
-    {
-      title: "Dashboard",
-      url: "/admin/dashboard",
-      icon: (
-        <LayoutDashboardIcon/>
-      ),
-      isActive: true,
-    }
-  ]
-}
+const navItems = [
+  {
+    title: "Kanban",
+    url: "/admin/kanban",
+    icon: <LayoutDashboardIcon />,
+  },
+  {
+    title: "Finanças",
+    url: "/admin/finance",
+    icon: <DollarSign />
+  },
+]
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const pathname = usePathname()
+
+  const itemsWithActive = navItems.map((item) => ({
+    ...item,
+    isActive: pathname === item.url || pathname.startsWith(`${item.url}/`),
+  }))
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <TeamSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain items={itemsWithActive} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser />

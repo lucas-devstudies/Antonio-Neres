@@ -2,6 +2,7 @@ import { CardCourse } from "@/components/cardCourse";
 import { Footer } from "@/components/footer";
 import InfiniteSlider from "@/components/infiniteSlider";
 import Navbar from "@/components/Navbar";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardDescription, CardTitle } from "@/components/ui/card";
 import { cn } from "cn";
@@ -46,12 +47,11 @@ export default function Home() {
 
                 <div className="flex flex-wrap w-full justify-start items-center mt-2 gap-3">
                   <Link className={cn(buttonVariants({ variant: "default" }))} href="/cadastro">Fazer parte</Link>
-                  <Link className={cn(buttonVariants({ variant: "outline" }))} href="#planos">Saber mais</Link>
                 </div>
               </div>
             </div>
           </section>
-        <section className="w-full px-4  flex md:flex-row flex-col-reverse gap-6 items-center">
+        <section className="w-full px-4 flex md:flex-row flex-col-reverse gap-6 items-center">
           <div className="w-full flex flex-col justify-between gap-6">
             <h1 className="text-2xl">Escolha seu <span className="text-primary font-bold">PLANO</span></h1>
             <div className="w-full">
@@ -101,6 +101,46 @@ export default function Home() {
               <CardDescription>{item.description}</CardDescription>
             </Card>
           ))}
+        </section>
+        <section className="w-max-h-fit w-full py-4 m-0">
+          <div className="w-full flex px-4 flex-col justify-between gap-6 items-center">
+            <div>
+              <h2 className="md:text-left text-center text-primary text-xl font-bold uppercase">
+                Principais dúvidas sobre o Método AN
+              </h2>
+            </div>
+            <Accordion
+              type="single"
+              collapsible
+              defaultValue="shipping"
+              className="max-w-2xl drop-shadow-sm drop-shadow-green-500 bg-background"
+            >
+              <AccordionItem value="what_is_the_an_method">
+                <AccordionTrigger className="text-md">O que é o Método AN? </AccordionTrigger>
+                <AccordionContent className="h-auto! max-h-none! overflow-visible!">
+                  O Método AN é um sistema de aprendizagem remota em Língua Portuguesa e Matemática que transforma estudantes comuns em candidatos de alta performance, por meio de uma metodologia estruturada que fortalece a autonomia, consolida o domínio das bases do conhecimento e desenvolve a capacidade de aprender com estratégia, disciplina e consistência. 
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="What_problem_does_it_solve">
+                <AccordionTrigger className="text-md">Qual problema resolve?</AccordionTrigger>
+                <AccordionContent className="h-auto! max-h-none! overflow-visible!">
+                  Muitos estudantes fracassam no vestibular não por falta de esforço, mas por tentarem estudar conteúdos avançados sem dominar a base, gerando frustração e notas baixas. O aluno aprende a estudar sozinho e a encarar o erro como parte do processo de solução de problemas, desenvolvendo resiliência psicológica para o dia da prova. 
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="sets_it_apart">
+                <AccordionTrigger className="text-md">Qual é o diferencial?</AccordionTrigger>
+                <AccordionContent className="h-auto! max-h-none! overflow-visible!">
+                  Nossa metodologia é dividida em três blocos estratégicos de 3 meses. O aluno não avança sem consolidar o nível anterior, garantindo que nenhum furo no aprendizado fique para trás.  O Funil de Acompanhamento: Zero Chance de Ficar para Trás: Diferente de cursos gravados onde o aluno é abandonado, o Método AN possui um sistema rigoroso de gestão de presença e evolução. 
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="get_started">
+                <AccordionTrigger className="text-md">Como começar? </AccordionTrigger>
+                <AccordionContent className="h-auto! max-h-none! overflow-visible!">
+                  Clique no link para preencher o seu Formulário de Inscrição. Agende sua Entrevista de Alinhamento com a nossa equipe pedagógica. Receba seus acessos e comece a construir sua aprovação.  
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </div>
         </section>
       </main>
       <Footer/>

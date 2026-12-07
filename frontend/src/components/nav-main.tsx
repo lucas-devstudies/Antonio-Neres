@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -11,6 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+
 export function NavMain({
   items,
 }: {
@@ -34,9 +36,14 @@ export function NavMain({
           >
             <SidebarMenuItem>
               <CollapsibleTrigger asChild>
-                <SidebarMenuButton className={item.isActive===true?"!bg-primary !text-white":""}onClick={()=>alert('teste')}>
-                  {item.icon}
-                  <span>{item.title}</span>
+                <SidebarMenuButton
+                  asChild
+                  className={item.isActive ? "bg-primary! text-white!" : ""}
+                >
+                  <Link href={item.url}>
+                    {item.icon}
+                    <span>{item.title}</span>
+                  </Link>
                 </SidebarMenuButton>
               </CollapsibleTrigger>
             </SidebarMenuItem>

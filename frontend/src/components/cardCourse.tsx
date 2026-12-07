@@ -43,7 +43,7 @@ export function CardCourse() {
                 return (
                     <div
                         key={bundle.id}
-                        className={"w-full flex flex-col gap-4 items-center border-2 rounded-lg p-4 justify-between transition-shadow "+ (bundle.id==="PRESENTIAL" ? "border-primary shadow-md" : "border-input hover:shadow-sm")}>
+                        className={"w-full flex flex-col gap-4 items-center rounded-lg p-4 justify-between transition-shadow bg-background border-input drop-shadow-sm drop-shadow-green-500 "+ (bundle.id==="PRESENTIAL" ? "border-primary border-2 shadow-md" : "border-input hover:shadow-sm")}>
                         <div className="flex items-center flex-col">
                             <h3 className="text-2xl font-semibold text-primary text-center">
                                 {bundle.name}
