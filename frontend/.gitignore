@@ -46,9 +46,6 @@ next-env.d.ts
 *.claude
 *.windsurf
 
-
-#otp
 otp-cookies.txt
 
-#receipts
 test-receipt.ts
