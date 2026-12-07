@@ -43,7 +43,7 @@ function currency(value: number) {
   });
 }
 
-export default function DashboardPage() {
+export default function FinancePage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
 
@@ -138,14 +138,7 @@ export default function DashboardPage() {
     <main className="flex flex-col gap-6 w-full h-full bg-kanban p-4 rounded-lg overflow-auto">
 
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Dashboard</h1>
-
-        <Link
-          href="/admin"
-          className="rounded-lg border border-border px-4 py-2"
-        >
-          Registro de Alunos
-        </Link>
+        <h1 className="text-2xl font-bold">Finanças</h1>
       </header>
 
       <p className="text-sm text-foreground/60">

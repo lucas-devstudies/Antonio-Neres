@@ -20,7 +20,8 @@ const validRoutes = [
   "/pagamento/sucesso",
   "/pagamento/pendente",
   "/pagamento/falha",
-  "/admin/dashboard",
+  "/admin/finance",
+  "/admin/kanban",
 ];
 
 const REDIRECT_WHEN_NOT_AUTHENTICATED_ROUTE = "/sign-in";
