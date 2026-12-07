@@ -15,10 +15,10 @@ export const runtime = "nodejs";
 async function sendReceipt(orderId: string, paymentId: string) {
     await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`
-      SELECT id FROM "order"
-      WHERE id = ${orderId}
-      FOR UPDATE NOWAIT
-    `;
+            SELECT id FROM "order"
+            WHERE id = ${orderId}
+            FOR UPDATE NOWAIT
+        `;
 
         const order = await tx.order.findUnique({
             where: { id: orderId },
@@ -81,7 +81,7 @@ async function sendReceipt(orderId: string, paymentId: string) {
  *     tags:
  *       - Webhooks
  *     summary: Processar notificações do Mercado Pago
- *     description: Valida a assinatura da notificação, consulta o pagamento, confirma o pedido de forma idempotente e envia o comprovante PDF por e-mail.
+ *     description: Valida a assinatura da notificação, consulta o pagamento em produção, confirma o pedido de forma idempotente e envia o comprovante PDF por e-mail. O ambiente acadêmico aceita exclusivamente pagamentos de R$ 1,00.
  *     responses:
  *       200:
  *         description: Notificação processada ou ignorada.
@@ -90,7 +90,7 @@ async function sendReceipt(orderId: string, paymentId: string) {
  *       401:
  *         description: Assinatura inválida.
  *       409:
- *         description: Inconsistência financeira.
+ *         description: Inconsistência financeira ou valor não autorizado.
  *       500:
  *         description: Erro interno no processamento ou no envio do comprovante.
  */
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     if (
         !secret ||
         !collectorId ||
-        process.env.MP_ENV !== "test"
+        process.env.MP_ENV !== "production"
     ) {
         console.error("Configuração do webhook inválida.");
 
@@ -198,11 +198,12 @@ export async function POST(request: Request) {
         }
 
 
-
         if (
+            order.amount !== 100 ||
             Number(payment.transaction_amount) !== order.amount / 100 ||
             payment.currency_id !== "BRL" ||
             String(payment.collector_id) !== collectorId ||
+            payment.live_mode !== true ||
             !order.checkoutExpiresAt
         ) {
             console.error("Inconsistência nos dados do pagamento.", {

@@ -11,7 +11,7 @@ export function CardCourse() {
       { title: "Plataforma estuda.com", text: "Acesso completo às listas de exercícios"},
       { title: "Aula", text: "Suporte pedagógico"},
     ],
-    price: "R$ 299,00",
+    price: "R$ 1,00",
   },
   {
     id: "PRESENTIAL",
@@ -22,7 +22,7 @@ export function CardCourse() {
       {title: "Aula presencial semana",text: "1 encontro presencial por semana focado em sanar dúvidas e resolver os exercícios mais difíceis das listas."},
       {title: "Listas impressas", text: "1 encontro presencial por semana focado em sanar dúvidas e resolver os exercícios mais difíceis das listas."},
     ],
-    price: "R$ 599,00",
+    price: "R$ 1,00",
   },
   {
     id: "PRESENTIAL_PREMIUM",
@@ -34,7 +34,7 @@ export function CardCourse() {
       {title: "Correção de redação", text: "4 correções por mês (1 por semana) com correção detalhada"},
       {title: "Listas impressas", text: "Todas as listas de exercícios impressas e organizadas para o seu estudo diário"},
     ],
-    price: "R$ 899,00",
+    price: "R$ 1,00",
   },
 ];
     return (

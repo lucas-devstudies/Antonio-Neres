@@ -33,9 +33,9 @@ export function KanbanBoard() {
   const [task, setTask] = useState<TaskAll | null>(null)
 
   const items = [
-    { label: "ONLINE", value: "ONLINE", amount:29900 },
-    { label: "PRESENTIAL", value: "PRESENTIAL", amount: 59900 },
-    { label: "PRESENTIAL PREMIUM", value: "PRESENTIAL_PREMIUM", amount:89900 },
+    { label: "ONLINE", value: "ONLINE", amount:100 },
+    { label: "PRESENTIAL", value: "PRESENTIAL", amount: 100 },
+    { label: "PRESENTIAL PREMIUM", value: "PRESENTIAL_PREMIUM", amount:100 },
   ]
 
   const [expandedColumns, setExpandedColumns] = useState<Record<ColumnId, boolean>>({
