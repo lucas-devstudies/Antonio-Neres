@@ -439,6 +439,8 @@ export async function GET(request: Request) {
             id: true,
             status: true,
             amount: true,
+            bundle: true,
+            paymentId: true,
             paidAt: true,
             emailSentAt: true,
           },

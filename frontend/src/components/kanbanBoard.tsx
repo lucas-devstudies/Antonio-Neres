@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/avatar"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { deleteTask, getAllTasks, getTaskById, updatePositionTask, updateTask } from '@/services/api'
-import { ColumnId, TaskAll, TaskBasic } from '@/models/ticket'
-import { Field, FieldGroup } from './ui/field'
+import { ColumnId, Order, TaskAll, TaskBasic } from '@/models/ticket'
+import { courseBundles } from '@/lib/course-bundle'
+import { Field } from './ui/field'
 import { Label } from './ui/label'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
@@ -24,6 +25,45 @@ const COLUMNS: { id: ColumnId; title: string }[] = [
   { id: 'DONE', title: 'Concluído' },
 ]
 
+const currency = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+})
+
+function formatAmount(amount: number) {
+  return currency.format(amount / 100)
+}
+
+function formatDate(value: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR')
+}
+
+function paymentLabel(order?: Order | null) {
+  if (order === undefined) return 'Pedido não informado'
+  if (order === null) return 'Sem pedido associado'
+  switch (order.status) {
+    case 'PAID': return 'Pago'
+    case 'PENDING': return 'Pendente'
+    case 'CANCELLED': return 'Cancelado'
+    default: return 'Situação desconhecida'
+  }
+}
+
+function paymentStyle(order?: Order | null) {
+  switch (order?.status) {
+    case 'PAID': return 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-200'
+    case 'PENDING': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+    case 'CANCELLED': return 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200'
+    default: return 'bg-muted text-muted-foreground'
+  }
+}
+
+function verificationLabel(verified?: boolean) {
+  return verified === true ? 'Verificado' : verified === false ? 'Não verificado' : 'Não informado'
+}
+
 export function KanbanBoard() {
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null)
   const [dragOverTaskId, setDragOverTaskId] = useState<string | null>(null)
@@ -32,11 +72,11 @@ export function KanbanBoard() {
   const [tasks, setTasks] = useState<TaskBasic[]>()
   const [task, setTask] = useState<TaskAll | null>(null)
 
-  const items = [
-    { label: "ONLINE", value: "ONLINE", amount:100 },
-    { label: "PRESENTIAL", value: "PRESENTIAL", amount: 100 },
-    { label: "PRESENTIAL PREMIUM", value: "PRESENTIAL_PREMIUM", amount:100 },
-  ]
+  const items = Object.entries(courseBundles).map(([value, bundle]) => ({
+    label: bundle.name,
+    value,
+    amount: bundle.price,
+  }))
 
   const [expandedColumns, setExpandedColumns] = useState<Record<ColumnId, boolean>>({
     TO_DO: true,
@@ -44,30 +84,16 @@ export function KanbanBoard() {
     DONE: true,
   })
 
-  const parseAmount = (rawAmount: unknown): number => {
-    if (typeof rawAmount === 'number') {
-      return Number.isFinite(rawAmount) ? rawAmount / 100 : 0;
-    }
-    if (typeof rawAmount === 'string') {
-      const normalized = Number(rawAmount.replace(',', '.'));
-      return Number.isFinite(normalized) ? normalized / 100 : 0;
-    }
-    return 0;
-  };
-
   const handleBundleChange = (bundleValue: string) => {
-  const selectedItem = items.find((item) => item.value === bundleValue);
-  const nextAmount = parseAmount(selectedItem?.amount);
+    const selectedItem = items.find((item) => item.value === bundleValue)
+    if (!selectedItem) return
 
-  setTask((prev) => {
-    if (!prev) return prev;
-      return {
-        ...prev,
-        bundle: bundleValue,
-        amount: nextAmount,
-      };
-    });
-  };
+    setTask((prev) => prev && prev.bundle !== bundleValue ? {
+      ...prev,
+      bundle: bundleValue,
+      amount: selectedItem.amount,
+    } : prev)
+  }
 
   async function deleteTaskById(taskId: string | undefined) {
     if (!taskId) return;
@@ -171,32 +197,34 @@ export function KanbanBoard() {
 
   async function updateData(taskToUpdate: TaskAll) {
     try {
-      await updateTask(taskToUpdate.id, taskToUpdate)
-      setTasks((prev) =>
-        prev?.map((item) =>
-          item.id === taskToUpdate.id
-            ? {
-                ...item,
-                name: taskToUpdate.name,
-                ticketNote: taskToUpdate.ticketNote,
-              }
-            : item,
-        ),
-      )
+      await updateTask(taskToUpdate.id, {
+        ...taskToUpdate,
+        order: undefined,
+        emailVerified: undefined,
+        ticketNote: taskToUpdate.ticketNote ?? undefined,
+      })
       setOpenModal(false)
     } catch (error) {
       console.error('Erro ao atualizar dados:', error)
+      return
+    }
+
+    try {
+      setTasks(await getAllTasks())
+    } catch (error) {
+      console.error('Erro ao recarregar os tickets:', error)
     }
   }
 
   async function loadTask(taskId: string) {
-    const response = await getTaskById(taskId);
-    if (!response) return;
-
-    setTask({
-      ...response,
-      amount: response.amount != null ? parseAmount(response.amount) : 0,
-    });
+    try {
+      const response = await getTaskById(taskId)
+      if (!response) return
+      setTask(response)
+      setOpenModal(true)
+    } catch (error) {
+      console.error('Erro ao buscar ticket:', error)
+    }
   }
 
   return (
@@ -284,7 +312,6 @@ export function KanbanBoard() {
                       onDragEnd={clearDragState}
                       onClick={() => {
                         void loadTask(cardTask.id)
-                        setOpenModal(true)
                       }}
                       className={`cursor-grab py-0 transition-all hover:border-primary/50 active:cursor-grabbing ${
                         isBeingDragged
@@ -296,29 +323,35 @@ export function KanbanBoard() {
                           : ''
                       }`}
                     >
-                      <CardHeader className="p-3">
-                        <CardTitle className="text-sm font-medium">
-                          {cardTask.name}
-                        </CardTitle>
-                        {cardTask.ticketNote?.comment && (
-                          <Separator orientation="horizontal" style={{ paddingTop: 1, paddingBottom: 1 }} />
-                        )}
-                        <div className="flex items-center justify-between">
-                          {cardTask.ticketNote?.comment && (
-                            <p className="text-xs text-muted-foreground">
-                              {cardTask.ticketNote.comment}
-                            </p>
-                          )}
-                          {cardTask.updatedBy?.name && (
-                            <Avatar className="h-8 w-8 bg-none">
-                              <AvatarImage src={cardTask.updatedBy.name} alt={cardTask.updatedBy.name} />
-                              <AvatarFallback className="rounded-full bg-primary text-white">
-                                {cardTask.updatedBy.name[0]}
-                                {cardTask.updatedBy.name[1]}
-                              </AvatarFallback>
-                            </Avatar>
-                          )}
+                      <CardHeader className="gap-2 p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+                          <CardTitle className="min-w-0 flex-1 basis-24 break-words text-sm font-medium leading-snug">
+                            {cardTask.name}
+                          </CardTitle>
+                          <span className={`max-w-full rounded-full px-2 py-0.5 text-xs font-medium ${paymentStyle(cardTask.order)}`}>
+                            {paymentLabel(cardTask.order)}
+                          </span>
                         </div>
+                        {(cardTask.ticketNote?.comment || cardTask.updatedBy?.name) && (
+                          <>
+                            <Separator />
+                            <div className="flex items-center justify-between gap-2">
+                              {cardTask.ticketNote?.comment && (
+                                <p className="min-w-0 flex-1 break-words text-xs text-muted-foreground line-clamp-2">
+                                  {cardTask.ticketNote.comment}
+                                </p>
+                              )}
+                              {cardTask.updatedBy?.name && (
+                                <Avatar className="ml-auto h-7 w-7 shrink-0 bg-none">
+                                  <AvatarImage src={cardTask.updatedBy.name} alt={cardTask.updatedBy.name} />
+                                  <AvatarFallback className="rounded-full bg-primary text-xs text-primary-foreground">
+                                    {cardTask.updatedBy.name.slice(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </CardHeader>
                     </Card>
                   )
@@ -338,115 +371,171 @@ export function KanbanBoard() {
       </div>
 
       <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="flex max-h-[90svh] flex-col overflow-hidden sm:max-w-md">
+        <DialogContent className="flex max-h-[90svh] w-[calc(100%-2rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl md:max-w-4xl">
           <form
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(e) => {
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
+            onSubmit={(e) => {
               e.preventDefault()
               if (!task) return
               void updateData(task)
             }}
           >
-            <DialogHeader>
-              <DialogTitle className="text-lg font-bold">Informações do Cliente</DialogTitle>
-              <DialogDescription>
-                Acesse os dados do cliente e edite conforme a necessidade.
+            <DialogHeader className="shrink-0 border-b px-4 py-3.5 pr-12 text-left sm:px-5 sm:pr-12">
+              <DialogTitle className="text-lg font-semibold">Informações do cliente</DialogTitle>
+              <DialogDescription className="text-xs sm:text-sm">
+                Edite o cadastro e consulte os dados da compra.
               </DialogDescription>
             </DialogHeader>
-            <FieldGroup className="flex max-h-120 flex-col overflow-hidden overflow-y-scroll p-2">
-              <Field>
-                <Label htmlFor="name" className="font-bold">Nome</Label>
-                <Input id="name" value={task?.name ?? ''} onChange={(e) => setTask({ ...task!, name: e.target.value })} />
-              </Field>
-              <Field>
-                <Label htmlFor="email" className="font-semibold">Email</Label>
-                <Input id="email" value={task?.email ?? ''} onChange={(e) => setTask({ ...task!, email: e.target.value })} />
-              </Field>
-              <Field>
-                <Label htmlFor="phone" className="font-semibold">Telefone</Label>
-                <Input id="phone" value={task?.phone ?? ''} onChange={(e) => setTask({ ...task!, phone: e.target.value })} />
-              </Field>
-              <Field>
-                <Label htmlFor="address" className="font-semibold">Endereço</Label>
-                <Input id="address" value={task?.address ?? ''} onChange={(e) => setTask({ ...task!, address: e.target.value })} />
-              </Field>
-              <Field>
-                <Label htmlFor="degree" className="font-semibold">Grau de instrução</Label>
-                <Input id="degree" value={task?.degree ?? ''} onChange={(e) => setTask({ ...task!, degree: e.target.value })} />
-              </Field>
-              <Field>
-                <Label htmlFor="indication" className="font-semibold">Indicação</Label>
-                <Input id="indication" value={task?.indication ?? ''} onChange={(e) => setTask({ ...task!, indication: e.target.value })} />
-              </Field>
-              <Field>
-                <Label htmlFor="bundle" className="font-semibold">Pacote</Label>
-                <Select
-                  value={task?.bundle || undefined}
-                  onValueChange={handleBundleChange}
-                >
-                  <SelectTrigger id="bundle">
-                    <SelectValue placeholder="Selecione um pacote" />
-                  </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {items.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-              </Field>
-              <Field>
-                <Label htmlFor="amount" className="font-semibold">Valor</Label>
-                <Input
-                  id="amount"
-                  type="number"
-                  value={task?.amount ?? 0}
-                  onChange={(e) =>
-                    setTask((prev) =>
-                      prev ? { ...prev, amount: Number(e.target.value) || 0 } : prev
-                    )
-                  }
-                />
-              </Field>
-              <Field>
-                <Label htmlFor="comment" className="font-semibold">Comentário</Label>
-                <textarea
-                  id="comment"
-                  className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={task?.ticketNote?.comment ?? ''}
-                  onChange={(e) => {
-                    if (!task) return
-                    setTask({
-                      ...task,
-                      ticketNote: {
-                        ...task.ticketNote,
-                        name_user: task.ticketNote?.name_user ?? '',
-                        comment: e.target.value,
-                      },
-                    })
-                  }}
-                />
-              </Field>
-            </FieldGroup>
-            <DialogFooter className="mt-4 flex-row items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => deleteTaskById(task?.id)}
-              >
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+              <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                <section className="min-w-0 space-y-4">
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-semibold">Dados cadastrais</h3>
+                    <p className="text-xs text-muted-foreground">Informações editáveis do cliente.</p>
+                  </div>
+
+                  <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
+                    <Field className="min-w-0 gap-1.5 sm:col-span-2">
+                      <Label htmlFor="name" className="text-xs font-medium">Nome</Label>
+                      <Input id="name" className="h-9" value={task?.name ?? ''} onChange={(e) => setTask({ ...task!, name: e.target.value })} />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5 sm:col-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <Label htmlFor="email" className="text-xs font-medium">E-mail</Label>
+                        <span className="text-xs text-muted-foreground">E-mail: {verificationLabel(task?.emailVerified)}</span>
+                      </div>
+                      <Input id="email" className="h-9" value={task?.email ?? ''} onChange={(e) => setTask({ ...task!, email: e.target.value })} />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5">
+                      <Label htmlFor="phone" className="text-xs font-medium">Telefone</Label>
+                      <Input id="phone" className="h-9" value={task?.phone ?? ''} onChange={(e) => setTask({ ...task!, phone: e.target.value })} />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5">
+                      <Label htmlFor="degree" className="text-xs font-medium">Grau de instrução</Label>
+                      <Input id="degree" className="h-9" value={task?.degree ?? ''} onChange={(e) => setTask({ ...task!, degree: e.target.value })} />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5 sm:col-span-2">
+                      <Label htmlFor="address" className="text-xs font-medium">Endereço</Label>
+                      <Input id="address" className="h-9" value={task?.address ?? ''} onChange={(e) => setTask({ ...task!, address: e.target.value })} />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5 sm:col-span-2">
+                      <Label htmlFor="indication" className="text-xs font-medium">Indicação</Label>
+                      <Input id="indication" className="h-9" value={task?.indication ?? ''} onChange={(e) => setTask({ ...task!, indication: e.target.value })} />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5">
+                      <Label htmlFor="bundle" className="text-xs font-medium">Pacote atual</Label>
+                      <Select value={task?.bundle || undefined} onValueChange={handleBundleChange}>
+                        <SelectTrigger id="bundle" className="h-9 w-full min-w-0">
+                          <SelectValue placeholder="Selecione um pacote" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {items.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field className="min-w-0 gap-1.5">
+                      <Label htmlFor="amount" className="text-xs font-medium">Valor do pacote atual</Label>
+                      <Input id="amount" className="h-9 bg-muted/50 tabular-nums" value={task ? formatAmount(task.amount) : ''} readOnly />
+                    </Field>
+                    <Field className="min-w-0 gap-1.5 sm:col-span-2">
+                      <Label htmlFor="comment" className="text-xs font-medium">Comentário</Label>
+                      <textarea
+                        id="comment"
+                        rows={3}
+                        className="flex min-h-16 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-base shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                        value={task?.ticketNote?.comment ?? ''}
+                        onChange={(e) => {
+                          if (!task) return
+                          setTask({
+                            ...task,
+                            ticketNote: {
+                              ...task.ticketNote,
+                              name_user: task.ticketNote?.name_user ?? '',
+                              comment: e.target.value,
+                            },
+                          })
+                        }}
+                      />
+                    </Field>
+                  </div>
+                </section>
+
+                <section className="min-w-0 overflow-hidden rounded-lg border bg-muted/20">
+                  <div className="space-y-0.5 border-b px-3.5 py-3">
+                    <h3 className="text-sm font-semibold">Informações financeiras</h3>
+                    <p className="text-xs text-muted-foreground">Compra original · Somente consulta</p>
+                  </div>
+                  <div className="space-y-3 p-3.5">
+                    <dl className="grid grid-cols-2 gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <dt className="text-xs text-muted-foreground">Pagamento</dt>
+                        <dd className={`inline-block max-w-full rounded-full px-2 py-0.5 text-xs font-medium ${paymentStyle(task?.order)}`}>
+                          {paymentLabel(task?.order)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0 space-y-1 text-right">
+                        <dt className="text-xs text-muted-foreground">Valor da compra</dt>
+                        <dd className="break-words text-base font-semibold tabular-nums">
+                          {task?.order ? formatAmount(task.order.amount) : '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    {task?.order ? (
+                      <>
+                        <Separator />
+                        <dl className="grid min-w-0 grid-cols-1 gap-3 text-sm sm:grid-cols-2 md:grid-cols-1">
+                          <div className="min-w-0 space-y-0.5 sm:col-span-2 md:col-span-1">
+                            <dt className="text-xs text-muted-foreground">Pacote adquirido</dt>
+                            <dd className="break-words font-medium">{items.find((item) => item.value === task.order?.bundle)?.label ?? task.order.bundle}</dd>
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <dt className="text-xs text-muted-foreground">Data do pagamento</dt>
+                            <dd className="break-words tabular-nums">{formatDate(task.order.paidAt)}</dd>
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <dt className="text-xs text-muted-foreground">Comprovante</dt>
+                            <dd className="font-medium">{task.order.emailSentAt ? 'Enviado' : 'Não enviado'}</dd>
+                            {task.order.emailSentAt && (
+                              <dd className="break-words text-xs tabular-nums text-muted-foreground">{formatDate(task.order.emailSentAt)}</dd>
+                            )}
+                          </div>
+                        </dl>
+                        <Separator />
+                        <dl className="space-y-2.5">
+                          <div className="min-w-0 space-y-1">
+                            <dt className="text-xs text-muted-foreground">ID do pedido</dt>
+                            <dd className="select-text break-all rounded-md border bg-background/60 px-2 py-1.5 font-mono text-xs">{task.order.id}</dd>
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <dt className="text-xs text-muted-foreground">ID do pagamento</dt>
+                            <dd className="select-text break-all rounded-md border bg-background/60 px-2 py-1.5 font-mono text-xs">{task.order.paymentId ?? '—'}</dd>
+                          </div>
+                        </dl>
+                      </>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">Não há dados de compra disponíveis para este cadastro.</p>
+                    )}
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <DialogFooter className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-3 sm:justify-between sm:px-5">
+              <Button type="button" size="sm" variant="destructive" onClick={() => deleteTaskById(task?.id)}>
                 Excluir
               </Button>
-
-              <div className="flex items-center justify-end gap-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <DialogClose asChild>
-                  <Button type="button" variant="outline">
-                    Cancelar
-                  </Button>
+                  <Button type="button" size="sm" variant="outline">Cancelar</Button>
                 </DialogClose>
-                <Button type="submit">Atualizar</Button>
+                <Button type="submit" size="sm" disabled={!task}>Atualizar</Button>
               </div>
             </DialogFooter>
           </form>
