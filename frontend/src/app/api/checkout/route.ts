@@ -59,7 +59,7 @@ const CHECKOUT_DURATION = 30 * 60 * 1000;
  */
 export async function POST(request: NextRequest) {
   try {
-    if (process.env.MP_ENV !== "test") {
+    if (process.env.MP_ENV !== "production") {
       return NextResponse.json(
         { error: "Ambiente de pagamento não autorizado." },
         { status: 500 }
@@ -141,6 +141,15 @@ export async function POST(request: NextRequest) {
     if (!Number.isSafeInteger(order.amount) || order.amount <= 0) {
       throw new Error("Valor do pedido inválido.");
     }
+
+    if (order.amount !== 100) {
+      return NextResponse.json(
+        { error: "Valor não autorizado no ambiente acadêmico." },
+        { status: 409 }
+      );
+    }
+
+
 
     if (
       order.checkoutExpiresAt &&

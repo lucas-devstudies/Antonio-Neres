@@ -42,17 +42,17 @@ const bundles = [
   {
     id: "ONLINE",
     name: "Método AN On-line",
-    price: "R$ 299,00",
+    price: "R$ 1,00",
   },
   {
     id: "PRESENTIAL",
     name: "Método AN Presencial",
-    price: "R$ 599,00",
+    price: "R$ 1,00",
   },
   {
     id: "PRESENTIAL_PREMIUM",
     name: "Método AN Presencial Premium",
-    price: "R$ 899,00",
+    price: "R$ 1,00",
   },
 ];
 

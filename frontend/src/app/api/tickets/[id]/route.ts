@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { courseBundles } from "@/lib/course-bundle";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -48,7 +49,7 @@ type RouteContext = {
  *     tags:
  *       - Tickets
  *     summary: Atualizar dados de um ticket
- *     description: Atualiza campos editáveis de um ticket ativo e registra o administrador responsável. A propriedade ticketNote permite criar ou substituir a observação atual. A alteração do e-mail invalida sua verificação e a autorização OTP, sem modificar o pedido original.
+ *     description: Atualiza campos editáveis de um ticket ativo e registra o administrador responsável. A propriedade ticketNote permite criar ou substituir a observação atual. A alteração do e-mail invalida sua verificação e a autorização OTP, sem modificar o pedido original. A alteração do pacote recalcula o valor do Ticket pelo catálogo, preservando o Order original.
  *     security:
  *       - cookieAuth: []
  *     parameters:
@@ -91,6 +92,10 @@ type RouteContext = {
  *                 type: string
  *                 minLength: 1
  *                 maxLength: 120
+ *               bundle:
+ *                 type: string
+ *                 enum: [ONLINE, PRESENTIAL, PRESENTIAL_PREMIUM]
+ *                 description: Pacote atual do cadastro. O valor do Ticket é recalculado quando o pacote muda.
  *               motive:
  *                 type: string
  *                 nullable: true
@@ -338,6 +343,22 @@ export async function PATCH(
       );
     }
 
+    if ("bundle" in body) {
+      const bundleId = typeof body.bundle === "string"
+        ? body.bundle.trim()
+        : "";
+
+      if (!Object.prototype.hasOwnProperty.call(courseBundles, bundleId)) {
+        return NextResponse.json(
+          { error: "Pacote selecionado inválido." },
+          { status: 400 }
+        );
+      }
+
+      data.bundle = bundleId;
+      changed = true;
+    }
+
     for (const field of ["motive", "indication"] as const) {
       if (!(field in body)) continue;
 
@@ -413,8 +434,17 @@ export async function PATCH(
     const ticket = await prisma.$transaction(async (tx) => {
       const current = await tx.ticket.findFirstOrThrow({
         where: { id, deleted: false },
-        select: { email: true },
+        select: { email: true, bundle: true },
       });
+
+      if (
+        typeof data.bundle === "string" &&
+        data.bundle !== current.bundle
+      ) {
+        data.amount = courseBundles[
+          data.bundle as keyof typeof courseBundles
+        ].price;
+      }
 
       const emailChanged =
         typeof data.email === "string" &&
